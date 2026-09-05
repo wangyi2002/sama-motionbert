@@ -1,0 +1,12 @@
+# Pose-only dependencies; install the appropriate CPU/CUDA torch wheel separately.
+# Tested runtime versions are recorded in docs/SAMA_REPRODUCTION.md.
+torch>=2.2
+numpy>=1.24
+scipy>=1.10
+einops>=0.7
+opt_einsum>=3.3
+PyYAML>=6
+easydict>=1.10
+tensorboardX>=2.6
+tqdm>=4.65
+prettytable>=3.9

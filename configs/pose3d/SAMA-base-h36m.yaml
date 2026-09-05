@@ -1,0 +1,55 @@
+# SAMA reconstruction, H36M SH, T=243. See docs/SAMA_REPRODUCTION.md.
+# Published: K/D, epochs/batch/lr/decay, lambda_velocity/scale, no position embeddings.
+# Author defaults: heads=8; spatial state=128, expand=2, headdim=64, conv=3.
+# MLP ratio=2 comes from the uploaded MotionBERT training YAML, not a published SAMA value.
+# NOT a claim that the exact author training configuration or target accuracy is reproduced.
+backbone: SAMA
+train_2d: False
+no_eval: False
+finetune: False
+partial_train: null
+epochs: 80
+checkpoint_frequency: 20
+batch_size: 8
+dropout: 0.0
+learning_rate: 0.00005
+weight_decay: 0.01  # Inherited MotionBERT value; unspecified by SAMA paper.
+lr_decay: 0.99
+maxlen: 243
+dim_feat: 128
+depth: 6
+num_heads: 8
+mlp_ratio: 2
+d_state: 128
+expand: 2
+headdim: 64
+d_conv: 3
+temporal_d_state: 256  # Author mamba2t.py defaults, distinct from spatial SSI.
+temporal_headdim: 128
+temporal_d_conv: 5
+chunk_size: 64  # Computational partition only; padded to 256, valid output stays 243.
+ssi_mode: paper  # Implements Eqs.4-6; author_feature is a separately labeled ablation.
+checkpoint_blocks: True  # Recompute activations to reduce training memory.
+data_root: data/motion3d/MB3D_f243s81/
+subset_list: [H36M-SH]
+dt_file: h36m_sh_conf_cam_source_final.pkl
+clip_len: 243
+data_stride: 81
+rootrel: True
+sample_stride: 1
+num_joints: 17
+no_conf: False  # Author dim_in=3: x,y,confidence; paper notation only shows xy.
+gt_2d: False
+# Exact per-joint weights are NOT published. Uniform initialization is an explicit placeholder.
+joint_weights: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+lambda_3d_velocity: 20.0
+lambda_scale: 0.5
+lambda_lv: 0.0
+lambda_lg: 0.0
+lambda_a: 0.0
+lambda_av: 0.0
+synthetic: False
+flip: True
+mask_ratio: 0.
+mask_T_ratio: 0.
+noise: False

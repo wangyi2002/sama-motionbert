@@ -79,7 +79,18 @@ def partial_train_layers(model, partial_list):
 def load_backbone(args):
     if not(hasattr(args, "backbone")):
         args.backbone = 'DSTformer' # Default
-    if args.backbone=='DSTformer':
+    if args.backbone == 'SAMA':
+        # SAMA-FIX: explicit model selection; do not silently train the original DSTformer.
+        from lib.model.SAMA import SAMA
+        model_backbone = SAMA(
+            dim_in=2 if args.no_conf else 3, dim_feat=args.dim_feat, depth=args.depth,
+            num_heads=args.num_heads, mlp_ratio=args.mlp_ratio, num_joints=args.num_joints,
+            maxlen=args.maxlen, d_state=args.d_state, expand=args.expand, headdim=args.headdim,
+            d_conv=args.d_conv, chunk_size=args.chunk_size, ssi_mode=args.ssi_mode,
+            checkpoint_blocks=getattr(args, 'checkpoint_blocks', False),
+            temporal_d_state=args.temporal_d_state, temporal_headdim=args.temporal_headdim,
+            temporal_d_conv=args.temporal_d_conv)
+    elif args.backbone=='DSTformer':
         model_backbone = DSTformer(dim_in=3, dim_out=3, dim_feat=args.dim_feat, dim_rep=args.dim_rep, 
                                    depth=args.depth, num_heads=args.num_heads, mlp_ratio=args.mlp_ratio, norm_layer=partial(nn.LayerNorm, eps=1e-6), 
                                    maxlen=args.maxlen, num_joints=args.num_joints)

@@ -1,3 +1,20 @@
+# SAMA reproduction on MotionBERT
+
+## SAMA reproduction (H36M, 243 frames)
+
+本仓库已接入可运行的 SAMA 复现候选。完整修改说明、论文设置来源、未确认项、参数量差异及运行命令见 [SAMA 修改技术文档](docs/SAMA_REPRODUCTION.md)。
+
+```bash
+python -m pip install -r requirements-sama.txt
+python tools/check_sama.py --config configs/pose3d/SAMA-large-h36m.yaml --device cuda
+python tools/convert_h36m.py
+python train.py --config configs/pose3d/SAMA-large-h36m.yaml --checkpoint checkpoint/sama_l_243_run1 --num-workers 4
+```
+
+使用 Python 3.10+；SAMA 环境按此说明，不按下方原工程的 Python 3.7 指令。需先安装适合本机的 PyTorch，并将 SH 原始 PKL 放入 `data/motion3d/`。已通过CPU合成数据验证；尚未完成真实H36M/GPU训练。默认L为16.483M参数，与论文17.3M仍有差异；精确关节损失权重尚缺，详见技术文档。以下保留原MotionBERT说明。
+
+---
+
 # MotionBERT: A Unified Perspective on Learning Human Motion Representations
 
 <a href="https://pytorch.org/get-started/locally/"><img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-ee4c2c?logo=pytorch&logoColor=white"></a> [![arXiv](https://img.shields.io/badge/arXiv-2210.06551-b31b1b.svg)](https://arxiv.org/abs/2210.06551) <a href="https://motionbert.github.io/"><img alt="Project" src="https://img.shields.io/badge/-Project%20Page-lightgrey?logo=Google%20Chrome&color=informational&logoColor=white"></a> <a href="https://youtu.be/slSPQ9hNLjM"><img alt="Demo" src="https://img.shields.io/badge/-Demo-ea3323?logo=youtube"></a> [![Hugging Face Models](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Models-ffab41)](https://huggingface.co/walterzhu/MotionBERT)
@@ -107,4 +124,3 @@ If you find our work useful for your project, please consider citing the paper:
   year      =   {2023},
 }
 ```
-

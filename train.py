@@ -25,6 +25,7 @@ from lib.data.dataset_motion_3d import MotionDataset3D
 from lib.data.augmentation import Augmenter2D
 from lib.data.datareader_h36m import DataReaderH36M  
 from lib.model.loss import *
+from lib.model.sama_loss import weighted_mpjpe
 
 def parse_args():
     parser = argparse.ArgumentParser()
@@ -35,6 +36,8 @@ def parse_args():
     parser.add_argument('-e', '--evaluate', default='', type=str, metavar='FILENAME', help='checkpoint to evaluate (file name)')
     parser.add_argument('-ms', '--selection', default='latest_epoch.bin', type=str, metavar='FILENAME', help='checkpoint to finetune (file name)')
     parser.add_argument('-sd', '--seed', default=0, type=int, help='random seed')
+    # SAMA-FIX: allow a portable zero-worker data-loading check before a long run.
+    parser.add_argument('--num-workers', default=4, type=int)
     opts = parser.parse_args()
     return opts
 
@@ -50,7 +53,8 @@ def save_checkpoint(chk_path, epoch, lr, optimizer, model_pos, min_loss):
         'lr': lr,
         'optimizer': optimizer.state_dict(),
         'model_pos': model_pos.state_dict(),
-        'min_loss' : min_loss
+        # SAMA-FIX: plain float permits weights_only checkpoint loading on modern PyTorch.
+        'min_loss' : float(min_loss)
     }, chk_path)
     
 def evaluate(args, model_pos, test_loader, datareader):
@@ -175,13 +179,21 @@ def train_epoch(args, model_pos, train_loader, losses, optimizer, has_3d, has_gt
         
         optimizer.zero_grad()
         if has_3d:
-            loss_3d_pos = loss_mpjpe(predicted_3d_pos, batch_gt)
+            # SAMA Eq.8: weights are configurable; uniform placeholder is clearly labeled in YAML.
+            if getattr(args, 'backbone', '') == 'SAMA':
+                loss_3d_pos = weighted_mpjpe(predicted_3d_pos, batch_gt, args.joint_weights)
+            else:
+                loss_3d_pos = loss_mpjpe(predicted_3d_pos, batch_gt)
             loss_3d_scale = n_mpjpe(predicted_3d_pos, batch_gt)
             loss_3d_velocity = loss_velocity(predicted_3d_pos, batch_gt)
-            loss_lv = loss_limb_var(predicted_3d_pos)
-            loss_lg = loss_limb_gt(predicted_3d_pos, batch_gt)
-            loss_a = loss_angle(predicted_3d_pos, batch_gt)
-            loss_av = loss_angle_velocity(predicted_3d_pos, batch_gt)
+            if getattr(args, 'backbone', '') == 'SAMA':
+                # Eq.8 has only three terms; avoid computing unused losses (0 * NaN is NaN).
+                loss_lv = loss_lg = loss_a = loss_av = predicted_3d_pos.new_zeros(())
+            else:
+                loss_lv = loss_limb_var(predicted_3d_pos)
+                loss_lg = loss_limb_gt(predicted_3d_pos, batch_gt)
+                loss_a = loss_angle(predicted_3d_pos, batch_gt)
+                loss_av = loss_angle_velocity(predicted_3d_pos, batch_gt)
             loss_total = loss_3d_pos + \
                          args.lambda_scale       * loss_3d_scale + \
                          args.lambda_3d_velocity * loss_3d_velocity + \
@@ -219,7 +231,7 @@ def train_with_config(args, opts):
     trainloader_params = {
           'batch_size': args.batch_size,
           'shuffle': True,
-          'num_workers': 12,
+          'num_workers': opts.num_workers,
           'pin_memory': True,
           'prefetch_factor': 4,
           'persistent_workers': True
@@ -228,12 +240,23 @@ def train_with_config(args, opts):
     testloader_params = {
           'batch_size': args.batch_size,
           'shuffle': False,
-          'num_workers': 12,
+          'num_workers': opts.num_workers,
           'pin_memory': True,
           'prefetch_factor': 4,
           'persistent_workers': True
     }
 
+    # SAMA-FIX: PyTorch forbids prefetch_factor/persistent_workers when workers=0.
+    if opts.num_workers == 0:
+        for params in (trainloader_params, testloader_params):
+            params.pop('prefetch_factor')
+            params.pop('persistent_workers')
+    if getattr(args, 'backbone', '') == 'SAMA':
+        if args.clip_len != args.maxlen or args.num_joints != 17 or args.train_2d:
+            raise ValueError('SAMA H36M config requires clip_len=maxlen, 17 joints, train_2d=False')
+        if any(getattr(args, key) != 0 for key in ('lambda_lv', 'lambda_lg', 'lambda_a', 'lambda_av')):
+            raise ValueError('SAMA Eq.8 requires the four auxiliary loss coefficients to be zero')
+        print('SAMA reconstruction: joint weights and remaining unspecified settings are documented in docs/SAMA_REPRODUCTION.md')
     train_dataset = MotionDataset3D(args, args.subset_list, 'train')
     test_dataset = MotionDataset3D(args, args.subset_list, 'test')
     train_loader_3d = DataLoader(train_dataset, **trainloader_params)
@@ -272,7 +295,8 @@ def train_with_config(args, opts):
             model_pos = model_backbone            
     else:
         chk_filename = os.path.join(opts.checkpoint, "latest_epoch.bin")
-        if os.path.exists(chk_filename):
+        # SAMA-FIX: explicit --resume avoids accidentally resuming an unrelated experiment.
+        if os.path.exists(chk_filename) and getattr(args, 'backbone', '') != 'SAMA':
             opts.resume = chk_filename
         if opts.resume or opts.evaluate:
             chk_filename = opts.evaluate if opts.evaluate else opts.resume
@@ -366,15 +390,17 @@ def train_with_config(args, opts):
             chk_path_latest = os.path.join(opts.checkpoint, 'latest_epoch.bin')
             chk_path_best = os.path.join(opts.checkpoint, 'best_epoch.bin'.format(epoch))
             
+            # SAMA-FIX: update the best score before latest save, and support no_eval.
+            if not args.no_eval and e1 < min_loss:
+                min_loss = e1
+                save_checkpoint(chk_path_best, epoch, lr, optimizer, model_pos, min_loss)
             save_checkpoint(chk_path_latest, epoch, lr, optimizer, model_pos, min_loss)
             if (epoch + 1) % args.checkpoint_frequency == 0:
                 save_checkpoint(chk_path, epoch, lr, optimizer, model_pos, min_loss)
-            if e1 < min_loss:
-                min_loss = e1
-                save_checkpoint(chk_path_best, epoch, lr, optimizer, model_pos, min_loss)
                 
     if opts.evaluate:
         e1, e2, results_all = evaluate(args, model_pos, test_loader, datareader)
+    train_writer.close()
 
 if __name__ == "__main__":
     opts = parse_args()
