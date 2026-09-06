@@ -296,7 +296,7 @@ def train_with_config(args, opts):
     else:
         chk_filename = os.path.join(opts.checkpoint, "latest_epoch.bin")
         # SAMA-FIX: explicit --resume avoids accidentally resuming an unrelated experiment.
-        if os.path.exists(chk_filename) and getattr(args, 'backbone', '') != 'SAMA':
+        if os.path.exists(chk_filename) and getattr(args, 'backbone', '') not in ('SAMA', 'SAMA_Author'):
             opts.resume = chk_filename
         if opts.resume or opts.evaluate:
             chk_filename = opts.evaluate if opts.evaluate else opts.resume

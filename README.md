@@ -1,17 +1,18 @@
-# SAMA reproduction on MotionBERT
+# SAMA Base 作者源码基线
 
-## SAMA reproduction (H36M, 243 frames)
+本分支默认使用 **Base（K=6、D=128、T=243）**。已有 SSI/MSM 和注意力计算沿用作者源码，必要维度、初始化和设备修复有 AUTHOR-BASE / AUTHOR-RUN 注释；其余训练配置沿用 MotionBERT。
 
-本仓库已接入可运行的 SAMA 复现候选。完整修改说明、论文设置来源、未确认项、参数量差异及运行命令见 [SAMA 修改技术文档](docs/SAMA_REPRODUCTION.md)。
+完整文件映射、修改依据、参数统计、验证结果和未确认项见 [技术文档](docs/SAMA_AUTHOR_BASELINE.md)。
 
 ```bash
 python -m pip install -r requirements-sama.txt
-python tools/check_sama.py --config configs/pose3d/SAMA-large-h36m.yaml --device cuda
-python tools/convert_h36m.py
-python train.py --config configs/pose3d/SAMA-large-h36m.yaml --checkpoint checkpoint/sama_l_243_run1 --num-workers 4
+python tools/check_sama_author.py --device cuda --sample data/motion3d/MB3D_f243s81/H36M-SH/train/00000000.pkl
+python train.py --config configs/pose3d/SAMA-author-h36m.yaml --checkpoint checkpoint/sama_author_base_run1 --num-workers 4
 ```
 
-使用 Python 3.10+；SAMA 环境按此说明，不按下方原工程的 Python 3.7 指令。需先安装适合本机的 PyTorch，并将 SH 原始 PKL 放入 `data/motion3d/`。已通过CPU合成数据验证；尚未完成真实H36M/GPU训练。默认L为16.483M参数，与论文17.3M仍有差异；精确关节损失权重尚缺，详见技术文档。以下保留原MotionBERT说明。
+总参数 3.516M，论文 Base 为 3.3M，尚未完全一致。CPU 合成数据已验证完整 243 帧前后向、训练、评估、保存与续训；真实 H36M 精度和本地 GPU 显存需实际实验确认。使用独立 checkpoint 目录从头训练。
+
+已有本地数据无需重新处理。旧 SAMA-base-h36m.yaml 和 SAMA.py 属于此前重构；本分支请使用 **SAMA-author-h36m.yaml**。以下保留 MotionBERT 原说明。
 
 ---
 
