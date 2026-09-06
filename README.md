@@ -1,6 +1,10 @@
 # SAMA Base 作者源码基线
 
-本分支默认使用 **Base（K=6、D=128、T=243）**。已有 SSI/MSM 和注意力计算沿用作者源码，必要维度、初始化和设备修复有 AUTHOR-BASE / AUTHOR-RUN 注释；其余训练配置沿用 MotionBERT。
+当前更新：论文训练配置 **80轮、batch8、lr=5e-5**；作者文件外默认启用逐片段激活重计算。
+长训前运行 `python tools/profile_sama_author.py --device cuda --train-batch 8`，
+确认本机峰值显存。详见 [显存与 MACs 审计](docs/SAMA_MEMORY_AND_MACS.md)。
+
+本分支默认使用 **Base（K=6、D=128、T=243）**。已有 SSI/MSM 和注意力计算沿用作者源码，必要维度、初始化和设备修复有 AUTHOR-BASE / AUTHOR-RUN 注释；论文未明确的训练配置沿用 MotionBERT。
 
 完整文件映射、修改依据、参数统计、验证结果和未确认项见 [技术文档](docs/SAMA_AUTHOR_BASELINE.md)。
 

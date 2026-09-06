@@ -83,12 +83,14 @@ def load_backbone(args):
         # AUTHOR-BASE: author blocks/scan math, K=6,D=128 adaptation; MB training settings.
         if args.no_conf or args.gt_2d or args.train_2d:
             raise ValueError('Author Base baseline requires detected xy+confidence and train_2d=False')
-        from lib.model.sama_author.DSTformer import DSTformer as AuthorDSTformer
+        from lib.model.sama_author_runtime import AuthorRuntime as AuthorDSTformer
         model_backbone = AuthorDSTformer(
             dim_in=3, dim_out=3, dim_feat=args.dim_feat, dim_rep=args.dim_rep,
             depth=args.depth, num_heads=args.num_heads, mlp_ratio=args.mlp_ratio,
             norm_layer=partial(nn.LayerNorm, eps=1e-6), maxlen=args.maxlen,
-            num_joints=args.num_joints)
+            num_joints=args.num_joints,
+            runtime_microbatch=getattr(args, 'runtime_microbatch', 1),
+            runtime_checkpoint=getattr(args, 'runtime_checkpoint', True))
     elif args.backbone == 'SAMA':
         # SAMA-FIX: explicit model selection; do not silently train the original DSTformer.
         from lib.model.SAMA import SAMA

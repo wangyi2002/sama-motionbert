@@ -1,4 +1,4 @@
-# Author Base baseline. Other values are copied from MB_train_h36m.yaml.
+# Author Base: published H36M training settings; unspecified settings inherit MotionBERT.
 # No paper-equation reconstruction; unused author layers remain in the parameter count.
 backbone: SAMA_Author
 # General  
@@ -8,11 +8,11 @@ finetune: False
 partial_train: null
 
 # Traning 
-epochs: 120
+epochs: 80
 checkpoint_frequency: 30
-batch_size: 32 
+batch_size: 8
 dropout: 0.0
-learning_rate: 0.0002
+learning_rate: 0.00005
 weight_decay: 0.01
 lr_decay: 0.99
 
@@ -24,6 +24,10 @@ depth: 6  # AUTHOR-BASE: paper Base stage count.
 dim_rep: 128  # AUTHOR-BASE: author bypasses pre_logits; head must accept D.
 num_heads: 8
 att_fuse: True
+# MEMORY: independent clips run one at a time; full batch loss/update remains 8.
+# Recompute author forward during backward, without editing its source.
+runtime_microbatch: 1
+runtime_checkpoint: True
 
 # Data
 data_root: data/motion3d/MB3D_f243s81/
